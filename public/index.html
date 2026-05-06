@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Leveling Visualization — Dimension Track</title>
+  <link rel="stylesheet" href="terra/colors_and_type.css"/>
+  <style>
+    html, body { background: var(--oat-200); margin: 0; height: 100%; overflow: hidden; }
+    #root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .stage {
+      transform-origin: center center;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script type="text/babel">
+// Shared level data — referenced by all three visualizations.
+// We DO NOT label the levels (no "p1", "m3", etc) per the brief.
+// Each tier gets: a short name/role descriptor, the core trait,
+// a few example behaviors, and a color from the Terra palette.
+
+const LEVELS = [
+  {
+    id: 0,
+    trait: "Reactive",
+    summary: "Identifies the work once it's pointed at them",
+    headline: "Solves what's handed off",
+    detail: "Manager identifies the problem and the solution. Implements independently and well.",
+    examples: [
+      "Picks up scoped tickets and ships them",
+      "Asks clarifying questions on intent",
+      "Owns execution end-to-end on assigned work",
+    ],
+    color: "var(--slushie-300)",
+    colorBg: "var(--slushie-100)",
+    colorInk: "var(--slushie-500)",
+    colorChip: "var(--slushie-200)",
+  },
+  {
+    id: 1,
+    trait: "Co-creative",
+    summary: "Shapes the solution alongside the manager",
+    headline: "Builds with their manager",
+    detail: "Problems and solutions are figured out together. Begins to surface new things that need fixing — but routes them back to this loop.",
+    examples: [
+      "Brings options to 1:1s, not just status",
+      "Spots adjacent issues, raises them",
+      "Owns the implementation thread",
+    ],
+    color: "var(--lime-300)",
+    colorBg: "var(--lime-100)",
+    colorInk: "var(--lime-500)",
+    colorChip: "var(--lime-200)",
+  },
+  {
+    id: 2,
+    trait: "Independent",
+    summary: "Finds problems on their own, mostly within their lane",
+    headline: "Drives discrete problems",
+    detail: "Regularly identifies problems and usually proposes the solution. Surface area is still relatively contained — most problems still need hands-on support.",
+    examples: [
+      "Files their own roadmap of fixes",
+      "Brings solutions, not problems, to reviews",
+      "Stays close to their swimlane",
+    ],
+    color: "var(--lemon-300)",
+    colorBg: "var(--lemon-100)",
+    colorInk: "var(--lemon-500)",
+    colorChip: "var(--lemon-200)",
+  },
+  {
+    id: 3,
+    trait: "Owner",
+    summary: "Stretches across teams and dependencies",
+    headline: "Owns work that crosses lanes",
+    detail: "Generates solutions with interdependencies outside their world. Sees holistically. Works through cross-team dependencies. Where a first-time manager often starts.",
+    examples: [
+      "Drives multi-team initiatives to a decision",
+      "Negotiates trade-offs with adjacent leads",
+      "May be running a small team",
+    ],
+    color: "var(--tangerine-300)",
+    colorBg: "var(--tangerine-100)",
+    colorInk: "var(--tangerine-500)",
+    colorChip: "var(--tangerine-200)",
+  },
+  {
+    id: 4,
+    trait: "Leader",
+    summary: "Shapes what comes next, before it shows up",
+    headline: "Leads upstream",
+    detail: "Goes beyond the problems on the table — anticipates new ones, shapes work that hasn't happened yet. Deep craft expertise expected.",
+    examples: [
+      "Sets the 6–12 month direction for an area",
+      "Anticipates risks the team hasn't seen",
+      "Mentors others into the craft",
+    ],
+    color: "var(--pom-300)",
+    colorBg: "var(--pom-100)",
+    colorInk: "var(--pom-500)",
+    colorChip: "var(--pom-200)",
+  },
+  {
+    id: 5,
+    trait: "Influencer",
+    summary: "Thinks at the level of the discipline itself",
+    headline: "Shapes the field",
+    detail: "Provides thought leadership inside and outside the company. Spends most of their time on where the discipline is going.",
+    examples: [
+      "Defines internal standards for the craft",
+      "Speaks externally; pulls talent in",
+      "Bets on the next 1–3 years of the field",
+    ],
+    color: "var(--dragon-300)",
+    colorBg: "var(--dragon-100)",
+    colorInk: "var(--dragon-500)",
+    colorChip: "var(--dragon-200)",
+  },
+  {
+    id: 6,
+    trait: "Connector",
+    summary: "Manages across disciplines and the seams between them",
+    headline: "Holds the whole system",
+    detail: "Manager of managers across multiple disciplines. Responsible for connective tissue, org design, and the work no single team owns.",
+    examples: [
+      "Manages managers across functions",
+      "Owns org-wide operating model",
+      "Holds the seams between disciplines",
+    ],
+    color: "var(--ube-300)",
+    colorBg: "var(--ube-100)",
+    colorInk: "var(--ube-500)",
+    colorChip: "var(--ube-200)",
+  },
+];
+
+window.LEVELS = LEVELS;
+
+  </script>
+
+  <script type="text/babel">
+// Visualization 3: DIMENSION TRACK
+// A horizontal track plotting each stage against TWO growing dimensions:
+// "Who finds the problem?" and "How big is the solution?"
+// Tuned to fit a single 1600×1000 viewport with no clipping.
+
+const DimensionTrack = () => {
+  const levels = window.LEVELS;
+  const [active, setActive] = React.useState(3);
+
+  // Two-axis values per stage.
+  // problem/solution drive y-position on the chart (0–100).
+  // autonomy/scope are the 1–10 scores shown in the detail card.
+  const axes = [
+    { problem: 5,  solution: 5,  autonomy: 2, scope: 2  },
+    { problem: 25, solution: 18, autonomy: 3, scope: 3  },
+    { problem: 45, solution: 38, autonomy: 5, scope: 4  },
+    { problem: 62, solution: 60, autonomy: 6, scope: 6  },
+    { problem: 78, solution: 78, autonomy: 8, scope: 8  },
+    { problem: 90, solution: 92, autonomy: 9, scope: 9  },
+    { problem: 98, solution: 99, autonomy: 10, scope: 10 },
+  ];
+
+  // Pair each stage with a claymation icon from Terra
+  const icons = [
+    "Hammer.png",
+    "Collaboration.png",
+    "Target.png",
+    "Loop.png",
+    "Light-Bulb.png",
+    "Trophy.png",
+    "Globe.png",
+  ];
+
+  const lvl = levels[active];
+  const ax = axes[active];
+
+  return (
+    <div style={{
+      width: 1600,
+      height: 1000,
+      padding: "44px 64px 44px",
+      background: "var(--oat-200)",
+      fontFamily: "var(--font-body)",
+      color: "var(--oat-500)",
+      boxSizing: "border-box",
+      display: "flex",
+      flexDirection: "column",
+      gap: 20,
+    }}>
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 32 }}>
+        <div style={{ maxWidth: 980 }}>
+          <div className="t-eyebrow-md" style={{ marginBottom: 10 }}>Two axes that grow together</div>
+          <h1 className="t-h2" style={{ fontSize: 56, lineHeight: 0.96, margin: 0 }}>
+            Who finds the problem? How big is the solution?
+          </h1>
+        </div>
+        <div className="t-body" style={{ maxWidth: 380, color: "var(--oat-400)", fontSize: 15, lineHeight: 1.4 }}>
+          Both axes climb at every stage. Earlier on, growth is in autonomy. Later, it's in scope.
+        </div>
+      </div>
+
+      {/* Chart */}
+      <div style={{
+        background: "var(--oat-100)",
+        borderRadius: 28,
+        padding: "28px 40px 22px",
+        position: "relative",
+        flex: "0 0 auto",
+      }}>
+        {/* Y-axis label */}
+        <div style={{
+          position: "absolute", left: 12, top: 28, height: 360,
+          display: "flex", alignItems: "center",
+        }}>
+          <div className="t-eyebrow-sm" style={{ color: "var(--oat-400)", writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: 10 }}>
+            Who finds the problem →
+          </div>
+        </div>
+
+        {/* Plot area */}
+        <div style={{ position: "relative", height: 360, marginLeft: 36, marginRight: 16 }}>
+          {/* Grid lines */}
+          {[0, 25, 50, 75, 100].map(v => (
+            <div key={v} style={{
+              position: "absolute", left: 0, right: 0,
+              bottom: `${v}%`,
+              borderTop: "1px dashed var(--grey-line)",
+            }}>
+              <span style={{
+                position: "absolute", left: -32, top: -8,
+                fontSize: 10, color: "var(--oat-400)",
+                fontFamily: "var(--font-mono)", letterSpacing: "0.06em",
+              }}>{v}</span>
+            </div>
+          ))}
+
+          {/* Connecting line — solution axis as line */}
+          <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
+            <polyline
+              points={axes.map((a, i) => {
+                const x = (i / (levels.length - 1)) * 100;
+                const y = 100 - a.solution;
+                return `${x}%,${y}%`;
+              }).join(" ")}
+              fill="none"
+              stroke="var(--oat-300)"
+              strokeWidth="2"
+              strokeDasharray="6 6"
+            />
+          </svg>
+
+          {/* Bubbles — problem-finding axis */}
+          {levels.map((l, i) => {
+            const x = (i / (levels.length - 1)) * 100;
+            const y = 100 - axes[i].problem;
+            const isActive = active === i;
+            const size = 52 + i * 8; // 52→100
+            return (
+              <div
+                key={l.id}
+                onMouseEnter={() => setActive(i)}
+                style={{
+                  position: "absolute",
+                  left: `${x}%`,
+                  bottom: `${100 - y}%`,
+                  transform: "translate(-50%, 50%)",
+                  cursor: "pointer",
+                  zIndex: isActive ? 5 : 1,
+                }}
+              >
+                <div style={{
+                  width: size, height: size,
+                  borderRadius: 999,
+                  background: l.color,
+                  boxShadow: isActive ? "var(--shadow-md)" : "none",
+                  transform: isActive ? "scale(1.12)" : "scale(1)",
+                  transition: "transform 240ms cubic-bezier(0.2,0,0,1), box-shadow 240ms",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  border: isActive ? "4px solid var(--oat-100)" : "none",
+                  outline: isActive ? `2px solid ${l.color}` : "none",
+                }}>
+                  <img
+                    src={`terra/assets/icons/${icons[i]}`}
+                    alt=""
+                    style={{ width: size * 0.7, height: size * 0.7, objectFit: "contain" }}
+                    onError={(e) => { e.target.style.display = "none"; }}
+                  />
+                </div>
+                <div style={{
+                  position: "absolute",
+                  top: size + 6,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  whiteSpace: "nowrap",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.06em",
+                  textTransform: "uppercase",
+                  color: isActive ? l.colorInk : "var(--oat-400)",
+                  transition: "color 200ms",
+                }}>
+                  {String(i + 1).padStart(2, "0")} · {l.trait}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* X-axis label */}
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 44, paddingLeft: 36, paddingRight: 16 }}>
+          <span className="t-eyebrow-sm" style={{ color: "var(--oat-400)", fontSize: 10 }}>Solves what's handed off</span>
+          <span className="t-eyebrow-sm" style={{ color: "var(--oat-400)", fontSize: 10 }}>Progression →</span>
+          <span className="t-eyebrow-sm" style={{ color: "var(--oat-400)", fontSize: 10 }}>Shapes the discipline</span>
+        </div>
+      </div>
+
+      {/* Detail row below — three info cards */}
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "1.1fr 1.6fr 1fr",
+        gap: 14,
+        flex: "1 1 auto",
+        minHeight: 0,
+      }}>
+        <div style={{
+          background: lvl.color,
+          color: lvl.colorInk,
+          borderRadius: 22,
+          padding: 26,
+          transition: "background 240ms",
+          display: "flex",
+          flexDirection: "column",
+        }}>
+          <div className="t-eyebrow-sm" style={{ color: lvl.colorInk, opacity: 0.75, fontSize: 11 }}>
+            Stage {String(active + 1).padStart(2, "0")} · {lvl.trait}
+          </div>
+          <div style={{
+            fontFamily: "var(--font-display)",
+            fontSize: 32, fontWeight: 500, letterSpacing: "-0.025em", lineHeight: 1.02,
+            marginTop: 12,
+            color: lvl.colorInk,
+          }}>
+            {lvl.headline}
+          </div>
+          <div style={{ marginTop: "auto", paddingTop: 20, display: "flex", gap: 28 }}>
+            <div>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, opacity: 0.7, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                Autonomy
+              </div>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 550, marginTop: 4, letterSpacing: "-0.02em", display: "flex", alignItems: "baseline", gap: 4 }}>
+                <span>{ax.autonomy}</span>
+                <span style={{ fontSize: 14, fontWeight: 500, opacity: 0.6 }}>/ 10</span>
+              </div>
+            </div>
+            <div>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, opacity: 0.7, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                Scope
+              </div>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 550, marginTop: 4, letterSpacing: "-0.02em", display: "flex", alignItems: "baseline", gap: 4 }}>
+                <span>{ax.scope}</span>
+                <span style={{ fontSize: 14, fontWeight: 500, opacity: 0.6 }}>/ 10</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style={{
+          background: "var(--oat-100)",
+          borderRadius: 22,
+          padding: 26,
+          display: "flex", flexDirection: "column",
+        }}>
+          <div className="t-eyebrow-sm" style={{ fontSize: 11 }}>In their own words</div>
+          <div style={{ fontSize: 19, lineHeight: 1.35, marginTop: 12, color: "var(--oat-500)" }}>
+            {lvl.detail}
+          </div>
+        </div>
+
+        <div style={{
+          background: "var(--oat-100)",
+          borderRadius: 22,
+          padding: 26,
+        }}>
+          <div className="t-eyebrow-sm" style={{ fontSize: 11 }}>What you'd see</div>
+          <ul style={{ margin: "12px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+            {lvl.examples.map((ex, j) => (
+              <li key={j} style={{
+                display: "flex", gap: 10, alignItems: "flex-start",
+                fontSize: 13, lineHeight: 1.4, color: "var(--oat-500)",
+              }}>
+                <span style={{
+                  flex: "0 0 auto", marginTop: 5,
+                  width: 7, height: 7, borderRadius: 999,
+                  background: lvl.color,
+                }}/>
+                <span>{ex}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+window.DimensionTrack = DimensionTrack;
+
+  </script>
+  <script type="text/babel">
+    function ScaledStage({ children }) {
+      const [scale, setScale] = React.useState(1);
+      React.useEffect(() => {
+        const fit = () => {
+          const sx = window.innerWidth / 1600;
+          const sy = window.innerHeight / 1000;
+          setScale(Math.min(sx, sy));
+        };
+        fit();
+        window.addEventListener("resize", fit);
+        return () => window.removeEventListener("resize", fit);
+      }, []);
+      return (
+        <div className="stage" style={{
+          width: 1600, height: 1000,
+          transform: `scale(${scale})`,
+          transformOrigin: "center center",
+          flex: "0 0 auto",
+        }}>
+          {children}
+        </div>
+      );
+    }
+
+    function App() {
+      return (
+        <ScaledStage>
+          <window.DimensionTrack/>
+        </ScaledStage>
+      );
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
